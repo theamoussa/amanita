@@ -403,10 +403,25 @@ ${artists.filter(a => a.listed !== false).map(a => `    <li><a href="${u(`artist
 </div>`;
   add('artists/index.html', layout({ title: 'Artists', canonical: '/artists/', section: 'artists', body, letters: true, pageClass: 'p-archive p-artists' }));
 }
+// Press on an artist's page (8 Dec 2026, with the press page itself still off): every article in the Press
+// section that is about them — tagged with them (by address, or by name as the OS saves it), naming them in
+// the headline, or naming one of their own shows (one that has their name in its title, not a group show).
+const fold = s => String(s ?? '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019`]/g, "'").replace(/\s+/g, ' ').trim();
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const mentions = (text, words) => words.length > 5 && new RegExp(`(^|[^a-z0-9])${reEsc(words)}([^a-z0-9]|$)`).test(text);
+const pressAbout = a => {
+  const name = fold(a.name), slug = fold(a.slug);
+  const own = a.exhibitions.map(s => exBySlug[s]).filter(Boolean)
+    .filter(e => e.artists.some(n => fold(n) === name)).map(e => fold(e.title));
+  return press.filter(p => {
+    const tags = (p.artists || []).map(fold), head = fold(p.title);
+    return tags.includes(slug) || tags.includes(name) || mentions(head, name) || own.some(t => mentions(head, t));
+  });
+};
 artists.forEach(a => {
   at(`artists/${a.slug}/index.html`);
   const shows = a.exhibitions.map(s => exBySlug[s]).filter(Boolean).filter(linked).sort((x, y) => (y.start || '').localeCompare(x.start || ''));
-  const ap = press.filter(p => p.artists.includes(a.slug));
+  const ap = pressAbout(a);
   const body = `
 <article class="inner artist">
   <header class="exhead"><h1>${esc(a.name)}</h1>
